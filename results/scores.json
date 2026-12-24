@@ -1,0 +1,322 @@
+{
+  "data": {
+    "first_day": "2018-12-25",
+    "last_day": "2024-12-15",
+    "days": 2183,
+    "sha256": "6f614b16b0ebe12dc76e41de8a8b36a038014607be5d460a57536aa83b201d0e"
+  },
+  "forecasts": {
+    "temperature_1_day": {
+      "title": "Mean temperature, 1 day ahead",
+      "unit": "°C",
+      "days_ahead": 1,
+      "trained_on": {
+        "first_day": "2019-01-24",
+        "last_day": "2023-12-15",
+        "days": 1787
+      },
+      "tested_on": {
+        "first_day": "2023-12-16",
+        "last_day": "2024-12-15",
+        "days": 366
+      },
+      "settings": {
+        "start": "today",
+        "leaf": 5,
+        "window": 40,
+        "trees": 300,
+        "max_features": 0.333
+      },
+      "settings_tried": 15,
+      "scores": {
+        "forest": {
+          "mae": 0.8657,
+          "rmse": 1.1834,
+          "bias": -0.2047,
+          "r2": 0.9688
+        },
+        "same_as_today": {
+          "mae": 0.9562,
+          "rmse": 1.3487,
+          "bias": 0.0061,
+          "r2": 0.9595
+        },
+        "usual_value": {
+          "mae": 1.8829,
+          "rmse": 2.4135,
+          "bias": -1.1716,
+          "r2": 0.8703
+        },
+        "mix": {
+          "mae": 0.9474,
+          "rmse": 1.3049,
+          "bias": -0.265,
+          "r2": 0.9621
+        }
+      },
+      "forest_against": {
+        "same_as_today": {
+          "error_saved": 0.0905,
+          "low": 0.0123,
+          "high": 0.1793,
+          "percent": 9.4629,
+          "clearly_better": true
+        },
+        "usual_value": {
+          "error_saved": 1.0172,
+          "low": 0.8022,
+          "high": 1.2499,
+          "percent": 54.0239,
+          "clearly_better": true
+        },
+        "mix": {
+          "error_saved": 0.0817,
+          "low": 0.0249,
+          "high": 0.147,
+          "percent": 8.6206,
+          "clearly_better": true
+        }
+      },
+      "earlier_years": [
+        {
+          "first_day": "2020-12-16",
+          "last_day": "2021-12-15",
+          "forest": 0.9877,
+          "same_as_today": 1.1215,
+          "usual_value": 1.8391,
+          "mix": 1.1126
+        },
+        {
+          "first_day": "2021-12-16",
+          "last_day": "2022-12-15",
+          "forest": 0.8304,
+          "same_as_today": 0.9369,
+          "usual_value": 1.6865,
+          "mix": 0.9317
+        },
+        {
+          "first_day": "2022-12-16",
+          "last_day": "2023-12-15",
+          "forest": 0.8689,
+          "same_as_today": 1.045,
+          "usual_value": 1.5903,
+          "mix": 0.9919
+        }
+      ]
+    },
+    "temperature_7_days": {
+      "title": "Mean temperature, 7 days ahead",
+      "unit": "°C",
+      "days_ahead": 7,
+      "trained_on": {
+        "first_day": "2019-01-30",
+        "last_day": "2023-12-09",
+        "days": 1775
+      },
+      "tested_on": {
+        "first_day": "2023-12-16",
+        "last_day": "2024-12-15",
+        "days": 366
+      },
+      "settings": {
+        "start": "usual_value",
+        "leaf": 40,
+        "window": 40,
+        "trees": 300,
+        "max_features": 0.333
+      },
+      "settings_tried": 15,
+      "scores": {
+        "forest": {
+          "mae": 1.764,
+          "rmse": 2.2908,
+          "bias": -1.0259,
+          "r2": 0.8832
+        },
+        "same_as_today": {
+          "mae": 2.0151,
+          "rmse": 2.7682,
+          "bias": 0.0059,
+          "r2": 0.8294
+        },
+        "usual_value": {
+          "mae": 1.8873,
+          "rmse": 2.4165,
+          "bias": -1.1691,
+          "r2": 0.87
+        },
+        "mix": {
+          "mae": 1.8171,
+          "rmse": 2.3423,
+          "bias": -1.0647,
+          "r2": 0.8778
+        }
+      },
+      "forest_against": {
+        "same_as_today": {
+          "error_saved": 0.2511,
+          "low": -0.0705,
+          "high": 0.5921,
+          "percent": 12.4624,
+          "clearly_better": false
+        },
+        "usual_value": {
+          "error_saved": 0.1234,
+          "low": -0.0097,
+          "high": 0.2631,
+          "percent": 6.5365,
+          "clearly_better": false
+        },
+        "mix": {
+          "error_saved": 0.0531,
+          "low": -0.0549,
+          "high": 0.1665,
+          "percent": 2.9243,
+          "clearly_better": false
+        }
+      },
+      "earlier_years": [
+        {
+          "first_day": "2020-12-10",
+          "last_day": "2021-12-09",
+          "forest": 1.8865,
+          "same_as_today": 2.783,
+          "usual_value": 1.8479,
+          "mix": 1.8528
+        },
+        {
+          "first_day": "2021-12-10",
+          "last_day": "2022-12-09",
+          "forest": 1.669,
+          "same_as_today": 2.0701,
+          "usual_value": 1.716,
+          "mix": 1.7118
+        },
+        {
+          "first_day": "2022-12-10",
+          "last_day": "2023-12-09",
+          "forest": 1.6081,
+          "same_as_today": 2.0964,
+          "usual_value": 1.6032,
+          "mix": 1.5846
+        }
+      ]
+    },
+    "rain_1_day": {
+      "title": "Rain, 1 day ahead",
+      "unit": "mm",
+      "days_ahead": 1,
+      "trained_on": {
+        "first_day": "2019-01-24",
+        "last_day": "2023-12-15",
+        "days": 1787
+      },
+      "tested_on": {
+        "first_day": "2023-12-16",
+        "last_day": "2024-12-15",
+        "days": 366
+      },
+      "settings": {
+        "start": "today",
+        "leaf": 40,
+        "window": 30,
+        "trees": 300,
+        "max_features": 0.333
+      },
+      "settings_tried": 15,
+      "scores": {
+        "forest": {
+          "mae": 0.0743,
+          "rmse": 0.3338,
+          "bias": 0.0194,
+          "r2": -0.4784,
+          "wet_days": 2,
+          "found": 0,
+          "false_alarms": 2
+        },
+        "same_as_today": {
+          "mae": 0.0547,
+          "rmse": 0.3657,
+          "bias": 0.0,
+          "r2": -0.7744,
+          "wet_days": 2,
+          "found": 0,
+          "false_alarms": 2
+        },
+        "usual_value": {
+          "mae": 0.0966,
+          "rmse": 0.2874,
+          "bias": 0.0477,
+          "r2": -0.0955,
+          "wet_days": 2,
+          "found": 0,
+          "false_alarms": 0
+        },
+        "always_dry": {
+          "mae": 0.0319,
+          "rmse": 0.2764,
+          "bias": -0.0319,
+          "r2": -0.0135,
+          "wet_days": 2,
+          "found": 0,
+          "false_alarms": 0
+        }
+      },
+      "forest_against": {
+        "same_as_today": {
+          "error_saved": -0.0196,
+          "low": -0.0371,
+          "high": -0.0033,
+          "percent": -35.8949,
+          "clearly_better": false
+        },
+        "usual_value": {
+          "error_saved": 0.0222,
+          "low": -0.0064,
+          "high": 0.048,
+          "percent": 23.0241,
+          "clearly_better": false
+        },
+        "always_dry": {
+          "error_saved": -0.0424,
+          "low": -0.0645,
+          "high": -0.0239,
+          "percent": -132.8851,
+          "clearly_better": false
+        }
+      },
+      "earlier_years": [
+        {
+          "first_day": "2020-12-16",
+          "last_day": "2021-12-15",
+          "forest": 0.063,
+          "same_as_today": 0.0335,
+          "usual_value": 0.1265,
+          "always_dry": 0.0193
+        },
+        {
+          "first_day": "2021-12-16",
+          "last_day": "2022-12-15",
+          "forest": 0.1472,
+          "same_as_today": 0.1363,
+          "usual_value": 0.1498,
+          "always_dry": 0.0851
+        },
+        {
+          "first_day": "2022-12-16",
+          "last_day": "2023-12-15",
+          "forest": 0.0755,
+          "same_as_today": 0.0589,
+          "usual_value": 0.1035,
+          "always_dry": 0.035
+        }
+      ]
+    }
+  },
+  "made_with": {
+    "python": "3.12.10",
+    "scikit-learn": "1.10.0",
+    "pandas": "3.1.2",
+    "numpy": "2.5.5"
+  }
+}

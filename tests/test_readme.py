@@ -1,21 +1,29 @@
-"""What the README says is true. It starts to count when the README has the marked place for the scores."""
+"""What the README says is true."""
 
 import json
 import re
-
-import pytest
 
 from qattara import publish
 from qattara.config import PUBLISHED_SCORES, README, ROOT
 
 TEXT = README.read_text(encoding="utf-8")
-pytestmark = pytest.mark.skipif(publish.START not in TEXT, reason="the README is not rewritten yet")
 
 
 def test_the_numbers_are_the_published_scores():
     scores = json.loads(PUBLISHED_SCORES.read_text(encoding="utf-8"))
     shown = TEXT.split(publish.START)[1].split(publish.END)[0].strip()
     assert shown == publish.scores_as_markdown(scores)
+
+
+def test_the_short_answer_above_the_table_fits_the_scores():
+    """The one sentence written by hand. If a new run changes the result, it has to be rewritten."""
+    assert "One day ahead, a little. A week ahead, or for rain, no." in TEXT
+    results = json.loads(PUBLISHED_SCORES.read_text(encoding="utf-8"))["forecasts"]
+    better_than_all = {
+        name: all(gain["clearly_better"] for gain in result["forest_against"].values())
+        for name, result in results.items()
+    }
+    assert better_than_all == {"temperature_1_day": True, "temperature_7_days": False, "rain_1_day": False}
 
 
 def test_the_files_it_names_exist():
