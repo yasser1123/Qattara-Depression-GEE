@@ -51,8 +51,12 @@ LOOKS = {
 
 
 def region(ee):
-    """The rectangle around the depression."""
-    return ee.Geometry.Rectangle([WEST, SOUTH, EAST, NORTH])
+    """The rectangle around the depression.
+
+    Without geodesic=False its northern side would follow the shortest way over the globe, which
+    runs up to 770 m north of the straight line on the map.
+    """
+    return ee.Geometry.Rectangle([WEST, SOUTH, EAST, NORTH], geodesic=False)
 
 
 def without_clouds(ee, satellite: Satellite, first: date, last: date):
@@ -65,9 +69,7 @@ def without_clouds(ee, satellite: Satellite, first: date, last: date):
     )
     if satellite.collection.startswith("LANDSAT"):
         return pictures.map(
-            lambda picture: picture.updateMask(
-                picture.select("QA_PIXEL").bitwiseAnd(LANDSAT_BAD_BITS).eq(0)
-            )
+            lambda picture: picture.updateMask(picture.select("QA_PIXEL").bitwiseAnd(LANDSAT_BAD_BITS).eq(0))
         )
     # Sentinel-2's own cloud band (QA60) is empty from January 2022 to February 2024, so the clear
     # share of each pixel comes from Google's Cloud Score+ instead.
@@ -81,7 +83,9 @@ def index_map(ee, satellite: Satellite, first: date, last: date, high: str, low:
 
     def one_picture(picture):
         light = picture.select([high, low]).multiply(satellite.scale).add(satellite.offset)
-        return light.normalizedDifference([high, low]).rename(name)
+        # Over dark water the correction for the air can leave slightly less than zero light, and
+        # normalizedDifference hides every pixel with a negative value: the water would disappear.
+        return light.max(0).normalizedDifference([high, low]).rename(name)
 
     clear = without_clouds(ee, satellite, first, last)
     return clear.map(one_picture).median().clip(region(ee)).toFloat()
@@ -128,9 +132,7 @@ def save_previews(
     folder.mkdir(parents=True, exist_ok=True)
     saved = []
     for name, picture in maps.items():
-        url = picture.getThumbURL(
-            {"region": region(ee), "dimensions": width, "format": "png", **LOOKS[name]}
-        )
+        url = picture.getThumbURL({"region": region(ee), "dimensions": width, "format": "png", **LOOKS[name]})
         path = folder / f"{name}.png"
         path.write_bytes(download(url))
         saved.append(path)
