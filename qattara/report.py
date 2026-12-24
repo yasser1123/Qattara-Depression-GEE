@@ -104,12 +104,14 @@ class _Report:
             chart.add_series(one)
         font = {"name": "Arial", "size": 9, "color": INK}
         chart.set_title({"name": title, "name_font": {"name": "Arial", "size": 11, "bold": True}})
-        chart.set_x_axis({"num_font": font, "line": {"color": GRID}, "label_position": "low"} | (options or {}))
+        along = {"num_font": font, "line": {"color": GRID}, "label_position": "low"}
+        chart.set_x_axis(along | (options or {}))
         chart.set_y_axis(
             {
                 "name": unit,
                 "name_font": font | {"bold": False},
                 "num_font": font,
+                "num_format": "0.0",  # the unit is already next to the axis
                 "line": {"none": True},
                 "major_gridlines": {"visible": True, "line": {"color": GRID, "width": 0.75}},
             }
@@ -129,7 +131,8 @@ class _Report:
         )
         self.heading(sheet, 2, ["Date", "Year", "Season", "Season year", *map(label, COLUMNS)])
         table = self.weather[self.columns]
-        sheet.write_column(self.first, 0, table["date"].dt.to_pydatetime(), self.style(num_format="yyyy-mm-dd"))
+        dates = table["date"].dt.to_pydatetime()
+        sheet.write_column(self.first, 0, dates, self.style(num_format="yyyy-mm-dd"))
         for number, column in enumerate(self.columns[1:], start=1):
             digits = 1 if column in COLUMNS else 0
             shown = "0." + "0" * (2 if column == "rain_mm" else digits) if digits else "0"
@@ -141,15 +144,23 @@ class _Report:
         """Figures per year (season=None), or per year of one season."""
         if season is None:
             what, rows, key = "Year", self.weather, "year"
-            note = "Calendar years. A year with fewer days than usual is not complete: do not compare its totals."
+            note = "Calendar years. "
         else:
             months = ", ".join(pd.Timestamp(2000, m, 1).strftime("%B") for m in SEASONS[season])
             what, rows, key = season, self.weather[self.weather["season"] == season], "season_year"
-            note = f"{months}. " + ("December counts with the January that follows. " if season == "Winter" else "")
-            note += "A season with fewer days than usual is not complete: do not compare its totals."
+            note = f"{months}. "
+            if season == "Winter":
+                note += "December counts with the January that follows. "
+        period = "season" if season else "year"
+        note += f"A {period} with fewer days than usual is not complete: do not compare its totals."
         sheet = self.sheet(name, f"{what}s" if season is None else season, note, [12, 26, *[12] * 8])
         years = sorted(rows[key].unique())
-        names = [str(y) if season is None else season_name(season, y) for y in years]
+        names = []
+        for year in years:
+            shown = str(year) if season is None else season_name(season, year)
+            days = int((rows[key] == year).sum())
+            # The charts use these names, so nobody takes a winter of 15 days for a warm winter.
+            names.append(shown if days == full_length(season, year) else f"{shown} ({days} days)")
         with_season = f'{self.daily("season")},"{season}",' if season else ""
         in_season = f'({self.daily("season")}="{season}")*' if season else ""
 
@@ -159,7 +170,7 @@ class _Report:
             sheet,
             top,
             [
-                "Year number" if season else "Year",
+                "Year number",
                 what,
                 "Days in the data",
                 "Days when complete",
@@ -176,7 +187,8 @@ class _Report:
             where = f"{with_season}{self.daily(key)},{here}"
             match = f"{in_season}({self.daily(key)}={here})*{self.daily('wind_speed_m_s')}"
             angle = f"RADIANS({self.daily('wind_from_deg')})"
-            wind = f"=MOD(DEGREES(ATAN2(SUMPRODUCT({match}*COS({angle})),SUMPRODUCT({match}*SIN({angle})))),360)"
+            north, east = (f"SUMPRODUCT({match}*{part}({angle}))" for part in ("COS", "SIN"))
+            wind = f"=MOD(DEGREES(ATAN2({north},{east})),360)"
             sheet.write_number(row, 0, year, self.style(num_format="0"))
             sheet.write_string(row, 1, shown, self.style())
             cells = [
@@ -201,8 +213,8 @@ class _Report:
         # All variables: average, standard deviation, minimum, maximum.
         below = top + len(years) + 3
         sheet.write(below - 1, 0, "Every variable, from daily values", self.style(bold=True, font_size=11))
-        heads = ["Year number" if season else "Year", "Variable", "Average", "Standard deviation", "Minimum", "Maximum"]
-        self.heading(sheet, below, heads)
+        figures = ["Average", "Standard deviation", "Minimum", "Maximum"]
+        self.heading(sheet, below, ["Year number", "Variable", *figures])
         row = below
         for year in years:
             group = rows[rows[key] == year]
@@ -215,16 +227,19 @@ class _Report:
                 where = f"{with_season}{self.daily(key)},{here}"
                 match = f"{in_season}({self.daily(key)}={here})"
                 mean = f"AVERAGEIFS({data},{where})"
-                spread = (
-                    f"=IF(COUNTIFS({where})>1,SQRT(SUMPRODUCT({match}*({data}-{mean})^2)/(COUNTIFS({where})-1)),0)"
-                )
+                days = f"COUNTIFS({where})"
+                squares = f"SUMPRODUCT({match}*({data}-{mean})^2)"
+                spread = f"=IF({days}>1,SQRT({squares}/({days}-1)),0)"
                 sheet.write_number(row, 0, year, self.style(num_format="0"))
                 sheet.write_string(row, 1, label(column), self.style())
                 shape = self.style(num_format="0.00")
                 sheet.write_formula(row, 2, f"={mean}", shape, values.mean())
                 sheet.write_formula(row, 3, spread, shape, values.std() if len(values) > 1 else 0)
-                sheet.write_formula(row, 4, f"=_xlfn.MINIFS({data},{where})", shape, values.min())
-                sheet.write_formula(row, 5, f"=_xlfn.MAXIFS({data},{where})", shape, values.max())
+                # MINIFS and MAXIFS would be shorter, but Excel 2016 shows #NAME? for them.
+                for number, function, value in ((4, "MIN", values.min()), (5, "MAX", values.max())):
+                    sheet.write_array_formula(
+                        row, number, row, number, f"{{={function}(IF({match},{data}))}}", shape, value
+                    )
 
         def series(column: int, colour: str) -> list[dict]:
             cells = (top + 1, top + len(years))
@@ -249,12 +264,12 @@ class _Report:
     def forecast_sheet(self, target, days: pd.DataFrame, scores: dict) -> None:
         name = FORECAST_SHEETS[target.name]
         methods = [m for m in METHODS if m in days and days[m].notna().all()]
-        train, test = scores["trained_on"], scores["tested_on"]
+        train = scores["trained_on"]
         sheet = self.sheet(
             name,
             f"{target.title}: forecast and reality",
-            f"The forest learned from {train['first_day']} to {train['last_day']}. It never saw the days below. "
-            f"All values in {target.unit}.",
+            f"The forest learned from {train['first_day']} to {train['last_day']}. "
+            f"It never saw the days below. All values in {target.unit}.",
             [14, *[14] * (len(methods) + 1)],
         )
         head, first = 6, 7
@@ -282,7 +297,13 @@ class _Report:
                 "line": {"color": colour, "width": 1.5},
             }
 
-        months = {"date_axis": True, "num_format": "mmm yy", "major_unit": 1, "major_unit_type": "months"}
+        months = {
+            "date_axis": True,
+            "num_format": "mmm yy",
+            "major_unit": 1,
+            "major_unit_type": "months",
+            "min": days.index[0].replace(day=1).to_pydatetime(),  # else every mark stands in mid-month
+        }
         chart = self.chart("line", target.title, target.unit, [line(1, REAL), line(2, FORECAST)], months)
         sheet.insert_chart(2, len(methods) + 3, chart, {"x_scale": 1.9, "y_scale": 1.4})
 
@@ -291,7 +312,7 @@ class _Report:
             "Forecast scores",
             "How good are the forecasts?",
             "Scored on the last 12 months, which the forest never saw. A smaller average error is better.",
-            [30, 27, 13, 13, 9, 14, 14, 22, 20],
+            [30, 27, 13, 13, 9, 14, 14, 26, 20],
         )
         self.heading(
             sheet,
@@ -328,7 +349,9 @@ class _Report:
                     sheet.write_formula(row, 5, f"={here}-{top}", shape, gain["error_saved"])
                     share = self.style(num_format="0%")
                     sheet.write_formula(row, 6, f"=({here}-{top})/{here}", share, gain["percent"] / 100)
-                    sheet.write(row, 7, f"{gain['low']:.2f} to {gain['high']:.2f} {target.unit}", self.style())
+                    digits = 3 if target.unit == "mm" else 2  # with 2, a limit of -0.004 mm reads as -0.00
+                    luck = f"{gain['low']:.{digits}f} to {gain['high']:.{digits}f} {target.unit}"
+                    sheet.write(row, 7, luck, self.style())
                     sheet.write(row, 8, _verdict(gain), self.style())
                 row += 1
         notes = [
@@ -337,13 +360,14 @@ class _Report:
             "Mix of both guesses: the usual value, moved by a fixed share of how unusual today is.",
             "Range: the test year was drawn again 5,000 times, two weeks at a time. If the range contains 0, "
             "the difference may be luck.",
-            "R² looks high for temperature even for a simple guess, because summer and winter differ so much. "
-            "Compare the average errors instead.",
+            "R² looks high for temperature even for a simple guess, because summer and winter differ "
+            "so much. Compare the average errors instead.",
         ]
         for offset, note in enumerate(notes):
             sheet.write(row + 1 + offset, 0, note, self.style(font_color=INK))
 
         series = []
+        small = {"name": "Arial", "size": 9}
         for offset, method in enumerate(COLOURS):
             rows = [spans[t.name] + offset for t in TARGETS if t.column == "temperature_c"]
             cells = ",".join(f"'Forecast scores'!$C${r + 1}" for r in rows)
@@ -354,7 +378,7 @@ class _Report:
                     "values": f"=({cells})",
                     "fill": {"color": COLOURS[method]},
                     "gap": 80,
-                    "data_labels": {"value": True, "num_format": "0.00", "font": {"name": "Arial", "size": 9}},
+                    "data_labels": {"value": True, "num_format": "0.00", "font": small},
                 }
             )
         chart = self.chart("column", "Average error of each method", "°C", series)
@@ -382,9 +406,12 @@ class _Report:
             (DAILY, "The table everything else is calculated from"),
             ("", ""),
             ("Good to know", ""),
-            ("Source", "ERA5-Land, a weather model corrected with observations. It is not a weather station."),
+            ("Source", "ERA5-Land, a weather model corrected with observations, not a weather station."),
             ("Area", "One grid cell of about 11 km. It does not stand for the whole depression."),
-            ("Timing", "ERA5-Land appears about a week late, so this is a test on past days, not a live forecast."),
+            (
+                "Timing",
+                "ERA5-Land appears about a week late, so this is a test on past days, not a live forecast.",
+            ),
             ("Credit", CREDIT),
         ]
         for offset, (left, right) in enumerate(lines):
@@ -433,5 +460,3 @@ def write_report(weather: pd.DataFrame, scores: dict, test_year: pd.DataFrame, p
 def read_test_year(path: Path) -> pd.DataFrame:
     """Read the forecasts of the test year saved by the model step."""
     return pd.read_csv(path, parse_dates=["forecast_day"]).set_index(["forecast", "forecast_day"])
-
-
