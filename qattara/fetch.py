@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import queue
 import random
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -42,7 +43,7 @@ Period = tuple[date, date]
 
 
 class Source(Protocol):
-    """Where daily values come from: Earth Engine, or a stand-in for tests and timing."""
+    """Where daily values come from: Earth Engine, or a pretend server for tests and timing."""
 
     def daily(self, first: date, last: date) -> pd.DataFrame: ...
 
@@ -86,7 +87,7 @@ class EarthEngine:
 def split_by_year(first: date, last: date) -> list[Period]:
     """Cut a period at every 1 January."""
     if first > last:
-        raise ValueError(f"the period starts on {first} but ends on {last}")
+        raise weather.WeatherError(f"the period starts on {first} but ends on {last}")
     return [
         (max(first, date(year, 1, 1)), min(last, date(year, 12, 31)))
         for year in range(first.year, last.year + 1)
@@ -94,14 +95,36 @@ def split_by_year(first: date, last: date) -> list[Period]:
 
 
 # Signs of trouble that may be gone a moment later. A wrong project or a missing permission is not.
-_PASSING = ("too many", "429", "500", "502", "503", "timed out", "timeout", "deadline", "unavailable")
+_PASSING_WORDS = ("too many", "timed out", "timeout", "deadline", "unavailable")
+_PASSING_STATUS = {408, 429, 500, 502, 503, 504}
+_REFUSED_STATUS = {401, 403, 404}
+# Only a number that is called a status counts. A project number can contain 500 as well.
+_STATUS_IN_TEXT = re.compile(r"\b(?:HttpError|HTTP|status|code)[ :=]+(\d{3})\b", re.IGNORECASE)
+
+
+def _status(error: BaseException | None) -> int | None:
+    """The HTTP status behind an error, if there is one.
+
+    `ee` raises an error that holds only the server's sentence. The number is in the error it was
+    made from, which Python keeps in __cause__ or __context__.
+    """
+    while error is not None:
+        if isinstance(status := getattr(error, "status_code", None), int):
+            return status
+        if found := _STATUS_IN_TEXT.search(str(error)):
+            return int(found[1])
+        error = error.__cause__ or error.__context__
+    return None
 
 
 def is_passing(error: Exception) -> bool:
     """True if it makes sense to ask again."""
     if isinstance(error, (ConnectionError, TimeoutError)):
         return True
-    return any(sign in str(error).lower() for sign in _PASSING)
+    status = _status(error)
+    if status in _REFUSED_STATUS:
+        return False
+    return status in _PASSING_STATUS or any(word in str(error).lower() for word in _PASSING_WORDS)
 
 
 def ask_again(
@@ -167,6 +190,8 @@ def download(
         while (item := raw.get()) is not _END:
             period, rows = item
             try:
+                if rows.empty:
+                    raise _incomplete(period, "no days")
                 table = weather.from_era5_land(rows)
                 _check_period(table, period)
                 converted.put((period, table))
@@ -192,7 +217,11 @@ def download(
             stage.start()
         try:
             with ThreadPoolExecutor(threads, thread_name_prefix="download") as pool:
-                list(pool.map(fetch, missing))
+                try:
+                    list(pool.map(fetch, missing))
+                except BaseException:  # such as Ctrl+C: do not start the years that still wait
+                    stop.set()
+                    raise
         finally:
             raw.put(_END)  # always sent, so the later stages always come to an end
             for stage in later_stages:
@@ -205,24 +234,11 @@ def download(
 def _check_period(table: pd.DataFrame, period: Period) -> None:
     first, last = table["date"].iloc[0].date(), table["date"].iloc[-1].date()
     if (first, last) != period:
-        raise weather.WeatherError(
-            f"asked for {period[0]} to {period[1]} but got {first} to {last}. "
-            "ERA5-Land is published about a week late: choose an earlier last day."
-        )
+        raise _incomplete(period, f"{first} to {last}")
 
 
-class SlowStandIn:
-    """Behaves like a server that needs `seconds` for every question. For tests and timing."""
-
-    def __init__(self, table: pd.DataFrame, seconds: float = 0.0):
-        self.table = table.set_index("time", drop=False)
-        self.seconds = seconds
-        self.questions = 0
-        self._lock = threading.Lock()
-
-    def daily(self, first: date, last: date) -> pd.DataFrame:
-        with self._lock:
-            self.questions += 1
-        time.sleep(self.seconds)
-        low, high = (int(pd.Timestamp(day).timestamp() * 1000) for day in (first, last))
-        return self.table.loc[low:high].reset_index(drop=True)
+def _incomplete(period: Period, got: str) -> weather.WeatherError:
+    return weather.WeatherError(
+        f"asked for {period[0]} to {period[1]} but got {got}. "
+        "ERA5-Land is published about a week late: choose an earlier last day."
+    )
