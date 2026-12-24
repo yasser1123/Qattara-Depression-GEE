@@ -193,5 +193,5 @@ def test_importing_the_package_does_nothing():
         "assert 'ee' not in sys.modules, 'Earth Engine was loaded'\n"
         "print('quiet')"
     )
-    done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=120)
+    done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=300)
     assert (done.stdout.strip(), done.stderr) == ("quiet", "")

@@ -64,7 +64,7 @@ def test_humidity_stays_between_0_and_100():
 def test_tiny_negative_rain_becomes_zero_and_real_negative_rain_is_refused():
     table = weather.from_era5_land(raw_days(total_precipitation_sum=-2.4e-08))
     assert (table["rain_mm"] == 0).all()
-    with pytest.raises(weather.WeatherError, match="rain_mm on 2024-01-01 is -1.0"):
+    with pytest.raises(weather.WeatherError, match=r"rain_mm on 2024-01-01 is -1\.0"):
         weather.from_era5_land(raw_days(total_precipitation_sum=-0.001))
 
 
