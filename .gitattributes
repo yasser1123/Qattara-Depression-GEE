@@ -1,0 +1,4 @@
+# Same bytes on Windows and Linux, so the checksum of the data file is the same everywhere.
+* text=auto eol=lf
+*.png binary
+*.xlsx binary

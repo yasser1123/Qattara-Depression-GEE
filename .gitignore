@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Everything the commands write. The published scores live in results/.
+/outputs/
+/cache/
+
+# Local tool folders and keys
+.claude/
+.env
+*.json.key
