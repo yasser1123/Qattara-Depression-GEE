@@ -195,3 +195,37 @@ def test_importing_the_package_does_nothing():
     )
     done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=300)
     assert (done.stdout.strip(), done.stderr) == ("quiet", "")
+
+
+# --- stops found by the independent review ---
+
+
+def test_too_few_years_are_refused_with_a_message(tmp_path):
+    data = tmp_path / "three_years.csv"
+    weather.write(invent_weather(3 * 365), data)
+    message = fails("model", "--data", data, "--out", tmp_path / "out")
+    assert "the forecast needs at least 5 years of days, and this table has 1095 days" in message
+
+
+@pytest.mark.parametrize("step", ["fetch", "maps"])
+def test_a_request_that_earth_engine_refuses_gives_a_message(monkeypatch, tmp_path, step):
+    """Its error is a plain Exception, which is none of the kinds the command line expects."""
+    import ee
+
+    def refuse(*args, **kwargs):
+        raise ee.EEException("the caller does not have permission")
+
+    monkeypatch.setattr("qattara.fetch.EarthEngine", lambda project: None)
+    monkeypatch.setattr("qattara.fetch.download", refuse)
+    monkeypatch.setattr("qattara.maps.make_maps", refuse)
+    message = fails(step, "--project", "any", "--out", tmp_path)
+    assert message == "Stopped: Earth Engine: the caller does not have permission"
+
+
+def test_a_report_of_two_different_data_files_is_refused(study, out, tmp_path):
+    other = tmp_path / "other.csv"
+    weather.write(invent_weather(6 * 365, seed=9), other)
+    (out / "qattara_report.xlsx").unlink(missing_ok=True)
+    message = fails("report", "--data", other, "--out", out)
+    assert "were made from another data file" in message
+    assert not (out / "qattara_report.xlsx").exists()

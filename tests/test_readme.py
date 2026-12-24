@@ -24,6 +24,8 @@ def test_the_short_answer_above_the_table_fits_the_scores():
         for name, result in results.items()
     }
     assert better_than_all == {"temperature_1_day": True, "temperature_7_days": False, "rain_1_day": False}
+    assert "only two days with 1 mm or more" in TEXT
+    assert results["rain_1_day"]["scores"]["forest"]["wet_days"] == 2
 
 
 def test_the_files_it_names_exist():

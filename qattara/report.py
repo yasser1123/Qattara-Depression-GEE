@@ -1,7 +1,7 @@
 """The Excel report: figures per year and per season, and the forecast next to what really happened.
 
-Every figure is a formula over the "Daily data" sheet, so a reader can click a cell and see where it
-comes from. The value computed here is stored next to each formula, so programs that do not
+The figures per year and season are formulas over the "Daily data" sheet, so a
+reader can click a cell and see where it comes from. The value computed here is stored next to each formula, so programs that do not
 calculate (previews, Python) show the same numbers. A test recalculates the file and compares.
 """
 

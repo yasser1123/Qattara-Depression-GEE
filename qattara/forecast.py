@@ -25,10 +25,11 @@ from sklearn.model_selection import TimeSeriesSplit
 
 from .config import WET_DAY_MM
 from .features import make_inputs, make_target
-from .weather import COLUMNS
+from .weather import COLUMNS, WeatherError
 
 TEST_MONTHS = 12
 TUNING_YEARS = 3
+YEARS_NEEDED = 1 + TUNING_YEARS + 1  # one to learn from, three to choose settings, one to test
 STARTS = ("today", "usual_value", "zero")  # the forest forecasts the difference from this
 LEAVES = (3, 5, 10, 20, 40)  # smallest number of days in one leaf of a tree
 WINDOWS = (5, 10, 20, 30, 40, 50)  # days around a date that make up its usual value
@@ -252,6 +253,12 @@ def wet_days(answer, said) -> dict:
 
 def run(weather: pd.DataFrame, target: Target, trees=300, starts=STARTS, leaves=LEAVES) -> Outcome:
     """Tune, train and score one forecast."""
+    # 37 days more: the inputs start after 29 days, and a forecast reaches up to 7 days ahead.
+    if len(weather) < YEARS_NEEDED * 365 + 37:
+        raise WeatherError(
+            f"the forecast needs at least {YEARS_NEEDED} years of days, "
+            f"and this table has {len(weather)} days"
+        )
     first_day = first_test_day(weather)
     rows = make_rows(weather, target).dropna()
     before = known_on_the_first_forecast(rows, first_day, target.days_ahead)

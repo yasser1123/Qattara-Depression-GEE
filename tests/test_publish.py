@@ -63,8 +63,15 @@ def test_versions_and_the_last_digits_do_not_count(study, changed):
     changed["made_with"] = {"python": "3.99", "numpy": "9.9"}
     forest = changed["forecasts"]["temperature_1_day"]["scores"]["forest"]
     forest["mae"] += 0.0002
-    changed["forecasts"]["temperature_1_day"]["forest_against"]["mix"]["percent"] += 0.1  # 0.1 of 100
+    changed["forecasts"]["temperature_1_day"]["forest_against"]["mix"]["percent"] += 0.02
     assert publish.differences(changed, study.scores) == []
+
+
+def test_a_change_that_the_readme_would_show_is_found(study, changed):
+    rain = changed["forecasts"]["rain_1_day"]
+    rain["scores"]["always_dry"]["mae"] += 0.0046  # enough to turn 0.03 mm into 0.04 mm
+    rain["forest_against"]["always_dry"]["percent"] += 0.4
+    assert len(publish.differences(changed, study.scores)) == 2
 
 
 # --- README ---

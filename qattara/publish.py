@@ -40,8 +40,8 @@ def update_readme(path: Path, scores: dict) -> None:
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
-def differences(new: dict, published: dict, tolerance: float = 0.005) -> list[str]:
-    """Numbers and settings that differ. Computers may round the last digits differently."""
+def differences(new: dict, published: dict, tolerance: float = 0.0005) -> list[str]:
+    """Numbers and settings that differ. Computers may round the last of the four digits differently."""
     found = []
 
     def walk(a, b, place):

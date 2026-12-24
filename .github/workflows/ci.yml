@@ -27,7 +27,7 @@ jobs:
       - run: ruff check .
       - name: Install LibreOffice, which recalculates the report
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libreoffice-calc
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libreoffice-calc && command -v soffice
       - name: Tests
         run: pytest -ra
       - name: Rebuild the study with one command

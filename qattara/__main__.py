@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import sys
 from datetime import date
@@ -23,6 +24,11 @@ def step_model(args) -> None:
 
 def step_report(args) -> None:
     scores = _read_scores(args.out / "scores.json")
+    if forecast.file_hash(args.data) != scores["data"]["sha256"]:
+        raise SystemExit(
+            f"The scores in {args.out} were made from another data file than {args.data}. "
+            "Run the model step with this file first."
+        )
     path = args.out / "qattara_report.xlsx"
     test_year = report.read_test_year(args.out / "test_year.csv")
     report.write_report(weather.read(args.data), scores, test_year, path)
@@ -48,8 +54,9 @@ def step_forecast(args) -> None:
 def step_fetch(args) -> None:
     from .fetch import EarthEngine, download
 
-    source = EarthEngine(args.project)
-    table = download(source, args.first, args.last, args.cache, args.threads, args.refresh, say=print)
+    with _earth_engine_errors():
+        source = EarthEngine(args.project)
+        table = download(source, args.first, args.last, args.cache, args.threads, args.refresh, say=print)
     weather.write(table, args.out / "qattara_daily.csv")
     print(f"Saved {len(table)} days in {args.out / 'qattara_daily.csv'}")
 
@@ -60,14 +67,26 @@ def step_maps(args) -> None:
     from .fetch import EarthEngine
     from .maps import export_to_drive, make_maps, save_previews
 
-    EarthEngine(args.project)  # signs in
-    maps = make_maps(ee, args.satellite, args.first, args.last)
-    if args.export:
-        tasks = export_to_drive(ee, maps, f"{args.satellite}_{args.first}_{args.last}", args.pixel)
-        print(f"Started {len(tasks)} exports to the folder 'qattara' in your Google Drive.")
-    else:
-        for path in save_previews(ee, maps, args.out / "maps"):
-            print(f"Saved {path}")
+    with _earth_engine_errors():
+        EarthEngine(args.project)  # signs in
+        maps = make_maps(ee, args.satellite, args.first, args.last)
+        if args.export:
+            tasks = export_to_drive(ee, maps, f"{args.satellite}_{args.first}_{args.last}", args.pixel)
+            print(f"Started {len(tasks)} exports to the folder 'qattara' in your Google Drive.")
+        else:
+            for path in save_previews(ee, maps, args.out / "maps"):
+                print(f"Saved {path}")
+
+
+@contextlib.contextmanager
+def _earth_engine_errors():
+    """Earth Engine's own error is a plain Exception. Give it a kind that `main` shows as a message."""
+    import ee
+
+    try:
+        yield
+    except ee.EEException as error:
+        raise RuntimeError(f"Earth Engine: {error}") from error
 
 
 def step_workbook(args) -> None:

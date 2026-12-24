@@ -56,7 +56,7 @@ What limits it:
 | Download the weather from Earth Engine | `python -m qattara fetch --project YOUR-CLOUD-PROJECT` | yes |
 | Make the NDVI, NDWI and height maps | `python -m qattara maps --project YOUR-CLOUD-PROJECT` | yes |
 
-**Excel report.** Figures per year and per season, and the forecast next to what really happened, on the same dates and in the same unit, with Excel charts. Every figure is a formula over the daily data.
+**Excel report.** Figures per year and per season, and the forecast next to what really happened, on the same dates and in the same unit, with Excel charts. The figures per year and season are formulas over the daily data.
 
 **Download.** Three stages work at the same time, joined by queues: download, convert, save. The period is cut into years and four are asked for at once. Finished years stay in a local cache, passing errors are tried again, and an error in one stage stops the run instead of freezing it.
 
