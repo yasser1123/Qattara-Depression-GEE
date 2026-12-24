@@ -31,8 +31,11 @@ def scores_as_markdown(scores: dict) -> str:
 
 
 def update_readme(path: Path, scores: dict) -> None:
-    before, rest = path.read_text(encoding="utf-8").split(START)
-    _, after = rest.split(END)
+    """Replace what stands between the two markers, and nothing else."""
+    old = path.read_text(encoding="utf-8")
+    if old.count(START) != 1 or old.count(END) != 1 or old.index(START) > old.index(END):
+        raise RuntimeError(f"{path} needs these two lines once, in this order:\n  {START}\n  {END}")
+    before, after = old.split(START)[0], old.split(END)[1]
     text = f"{before}{START}\n\n{scores_as_markdown(scores)}\n\n{END}{after}"
     path.write_text(text, encoding="utf-8", newline="\n")
 

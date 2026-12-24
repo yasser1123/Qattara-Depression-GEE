@@ -78,26 +78,28 @@ def step_workbook(args) -> None:
 
 def step_publish(args) -> None:
     scores = _read_scores(args.out / "scores.json")
+    publish.update_readme(README, scores)  # first, because it stops when the README has no place for them
     forecast.write_json(scores, PUBLISHED_SCORES)
-    publish.update_readme(README, scores)
     print(f"Updated {PUBLISHED_SCORES} and the table in {README}")
 
 
 def step_compare(args) -> None:
-    differences = publish.differences(_read_scores(args.out / "scores.json"), _read_scores(PUBLISHED_SCORES))
+    new = _read_scores(args.out / "scores.json")
+    differences = publish.differences(new, _read_scores(PUBLISHED_SCORES, made_by="publish"))
     if differences:
         raise SystemExit("The scores differ from the published ones:\n  " + "\n  ".join(differences))
     print("The scores are the same as the published ones.")
 
 
-def _read_scores(path: Path) -> dict:
+def _read_scores(path: Path, made_by: str = "model") -> dict:
     if not path.exists():
-        raise SystemExit(f"{path} is missing. Run: python -m qattara model")
+        raise SystemExit(f"{path} is missing. Run: python -m qattara {made_by}")
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 def make_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="python -m qattara", description="Weather and maps of the Qattara Depression")
+    about = "Weather and maps of the Qattara Depression"
+    parser = argparse.ArgumentParser(prog="python -m qattara", description=about)
     steps = parser.add_subparsers(dest="step", required=True, metavar="step")
 
     def add(name, action, text):
